@@ -12,7 +12,9 @@ import com.wokite.net.patient.application.dto.PatientResponse;
 import com.wokite.net.patient.application.dto.RelationParentPatientRequest;
 import com.wokite.net.patient.application.dto.RelationParentPatientResponse;
 import com.wokite.net.patient.application.service.PatientService;
+import com.wokite.net.patient.domain.model.GroupeSanguin;
 import com.wokite.net.patient.domain.model.Sexe;
+import com.wokite.net.patient.domain.model.StatutPatient;
 import com.wokite.net.patient.domain.model.TypeRelation;
 import com.wokite.net.patient.web.PatientController;
 import com.wokite.net.shared.persistence.RecordStatus;
@@ -29,8 +31,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -63,6 +67,7 @@ class PatientControllerTest {
 
     @Test
     void doitRechercherLesPatients() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
 
         PatientListeResponse response =
@@ -111,6 +116,7 @@ class PatientControllerTest {
 
     @Test
     void doitRetournerLeDetailDUnPatient() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();
         UUID relationUuid = UUID.randomUUID();
@@ -140,6 +146,13 @@ class PatientControllerTest {
                         "Amadou",
                         LocalDate.of(2018, 5, 10),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.25"),
+                        GroupeSanguin.A_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        Set.of("Pénicilline"),
+                        Set.of("Prématurité"),
                         RecordStatus.ACTIVE,
                         List.of(relation)
                 );
@@ -157,6 +170,16 @@ class PatientControllerTest {
                         .value("Diallo"))
                 .andExpect(jsonPath("$.prenom")
                         .value("Amadou"))
+                .andExpect(jsonPath("$.poidsNaissanceKg")
+                        .value(3.25))
+                .andExpect(jsonPath("$.groupeSanguin")
+                        .value("A+"))
+                .andExpect(jsonPath("$.statutSuivi")
+                        .value("ACTIF"))
+                .andExpect(jsonPath("$.allergies[0]")
+                        .value("Pénicilline"))
+                .andExpect(jsonPath("$.antecedentsNeonataux[0]")
+                        .value("Prématurité"))
                 .andExpect(jsonPath("$.parents[0].uuid")
                         .value(relationUuid.toString()))
                 .andExpect(jsonPath("$.parents[0].typeRelation")
@@ -170,6 +193,7 @@ class PatientControllerTest {
 
     @Test
     void doitRetournerErreurSiPatientIntrouvable() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
 
         when(patientService.getByUuid(patientUuid))
@@ -192,6 +216,7 @@ class PatientControllerTest {
 
     @Test
     void doitCreerUnPatient() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
 
         CreerParentRequest parentRequest =
@@ -206,7 +231,9 @@ class PatientControllerTest {
         CreerParentPatientRequest parentPatientRequest =
                 new CreerParentPatientRequest(
                         parentRequest,
-                        new RelationParentPatientRequest(TypeRelation.MERE)
+                        new RelationParentPatientRequest(
+                                TypeRelation.MERE
+                        )
                 );
 
         CreerPatientRequest request =
@@ -215,6 +242,13 @@ class PatientControllerTest {
                         "Amadou",
                         LocalDate.of(2018, 5, 10),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.25"),
+                        GroupeSanguin.A_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        Set.of("Pénicilline"),
+                        Set.of("Prématurité"),
                         List.of(parentPatientRequest)
                 );
 
@@ -225,17 +259,29 @@ class PatientControllerTest {
                         "Amadou",
                         LocalDate.of(2018, 5, 10),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.25"),
+                        GroupeSanguin.A_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        Set.of("Pénicilline"),
+                        Set.of("Prématurité"),
                         RecordStatus.ACTIVE,
                         List.of()
                 );
 
-        when(patientService.creer(any(CreerPatientRequest.class)))
-                .thenReturn(response);
+        when(patientService.creer(
+                any(CreerPatientRequest.class)
+        )).thenReturn(response);
 
         mockMvc.perform(
                         post("/patients")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(request))
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                request
+                                        )
+                                )
                 )
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.uuid")
@@ -243,14 +289,22 @@ class PatientControllerTest {
                 .andExpect(jsonPath("$.nom")
                         .value("Diallo"))
                 .andExpect(jsonPath("$.prenom")
-                        .value("Amadou"));
+                        .value("Amadou"))
+                .andExpect(jsonPath("$.poidsNaissanceKg")
+                        .value(3.25))
+                .andExpect(jsonPath("$.groupeSanguin")
+                        .value("A+"))
+                .andExpect(jsonPath("$.statutSuivi")
+                        .value("ACTIF"));
 
         verify(patientService)
                 .creer(any(CreerPatientRequest.class));
     }
 
     @Test
-    void doitRefuserUneCreationAvecUnPatientInvalide() throws Exception {
+    void doitRefuserUneCreationAvecUnPatientInvalide()
+            throws Exception {
+
         String request = """
                 {
                     "nom": "",
@@ -271,6 +325,7 @@ class PatientControllerTest {
 
     @Test
     void doitModifierUnPatient() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
 
         ModifierPatientRequest request =
@@ -278,7 +333,11 @@ class PatientControllerTest {
                         "Ba",
                         "Moussa",
                         LocalDate.of(2017, 8, 20),
-                        Sexe.MASCULIN
+                        Sexe.MASCULIN,
+                        new BigDecimal("3.40"),
+                        GroupeSanguin.O_POSITIF,
+                        Set.of("Lait"),
+                        Set.of("Ictère néonatal")
                 );
 
         PatientResponse response =
@@ -288,6 +347,13 @@ class PatientControllerTest {
                         "Moussa",
                         LocalDate.of(2017, 8, 20),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.40"),
+                        GroupeSanguin.O_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        Set.of("Lait"),
+                        Set.of("Ictère néonatal"),
                         RecordStatus.ACTIVE,
                         List.of()
                 );
@@ -300,7 +366,11 @@ class PatientControllerTest {
         mockMvc.perform(
                         put("/patients/{patientUuid}", patientUuid)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(request))
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                request
+                                        )
+                                )
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.uuid")
@@ -308,7 +378,13 @@ class PatientControllerTest {
                 .andExpect(jsonPath("$.nom")
                         .value("Ba"))
                 .andExpect(jsonPath("$.prenom")
-                        .value("Moussa"));
+                        .value("Moussa"))
+                .andExpect(jsonPath("$.poidsNaissanceKg")
+                        .value(3.40))
+                .andExpect(jsonPath("$.groupeSanguin")
+                        .value("O+"))
+                .andExpect(jsonPath("$.allergies[0]")
+                        .value("Lait"));
 
         verify(patientService)
                 .modifier(
@@ -319,6 +395,7 @@ class PatientControllerTest {
 
     @Test
     void doitSupprimerUnPatient() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
 
         doNothing()
@@ -336,6 +413,7 @@ class PatientControllerTest {
 
     @Test
     void doitRetournerLesParentsDUnPatient() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();
 
@@ -361,7 +439,10 @@ class PatientControllerTest {
                 .thenReturn(List.of(relation));
 
         mockMvc.perform(
-                        get("/patients/{patientUuid}/parents", patientUuid)
+                        get(
+                                "/patients/{patientUuid}/parents",
+                                patientUuid
+                        )
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -376,6 +457,7 @@ class PatientControllerTest {
 
     @Test
     void doitRetournerLesEnfantsDUnParent() throws Exception {
+
         UUID parentUuid = UUID.randomUUID();
         UUID patientUuid = UUID.randomUUID();
 
@@ -386,6 +468,13 @@ class PatientControllerTest {
                         "Amadou",
                         LocalDate.of(2018, 5, 10),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.25"),
+                        GroupeSanguin.A_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        Set.of(),
+                        Set.of(),
                         RecordStatus.ACTIVE,
                         List.of()
                 );
@@ -394,7 +483,10 @@ class PatientControllerTest {
                 .thenReturn(List.of(response));
 
         mockMvc.perform(
-                        get("/patients/{parentUuid}/enfants", parentUuid)
+                        get(
+                                "/patients/{parentUuid}/enfants",
+                                parentUuid
+                        )
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -409,6 +501,7 @@ class PatientControllerTest {
 
     @Test
     void doitModifierUnParent() throws Exception {
+
         UUID parentUuid = UUID.randomUUID();
 
         ModifierParentRequest request =
@@ -436,9 +529,16 @@ class PatientControllerTest {
         )).thenReturn(response);
 
         mockMvc.perform(
-                        put("/patients/parents/{parentUuid}", parentUuid)
+                        put(
+                                "/patients/parents/{parentUuid}",
+                                parentUuid
+                        )
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(request))
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                request
+                                        )
+                                )
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.uuid")
@@ -457,6 +557,7 @@ class PatientControllerTest {
 
     @Test
     void doitAjouterUnParentAUnPatient() throws Exception {
+
         UUID patientUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();
         UUID relationUuid = UUID.randomUUID();
@@ -498,7 +599,9 @@ class PatientControllerTest {
                         )
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
-                                        objectMapper.writeValueAsString(request)
+                                        objectMapper.writeValueAsString(
+                                                request
+                                        )
                                 )
                 )
                 .andExpect(status().isCreated())
@@ -519,6 +622,7 @@ class PatientControllerTest {
 
     @Test
     void doitSupprimerUneRelation() throws Exception {
+
         UUID relationUuid = UUID.randomUUID();
 
         doNothing()

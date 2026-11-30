@@ -11,10 +11,12 @@ import com.wokite.net.patient.application.dto.PatientResponse;
 import com.wokite.net.patient.application.dto.RelationParentPatientRequest;
 import com.wokite.net.patient.application.dto.RelationParentPatientResponse;
 import com.wokite.net.patient.application.service.PatientService;
+import com.wokite.net.patient.domain.model.GroupeSanguin;
 import com.wokite.net.patient.domain.model.Parent;
 import com.wokite.net.patient.domain.model.Patient;
 import com.wokite.net.patient.domain.model.RelationParentPatient;
 import com.wokite.net.patient.domain.model.Sexe;
+import com.wokite.net.patient.domain.model.StatutPatient;
 import com.wokite.net.patient.domain.model.TypeRelation;
 import com.wokite.net.patient.domain.repository.ParentRepository;
 import com.wokite.net.patient.domain.repository.PatientRepository;
@@ -33,9 +35,12 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,6 +79,7 @@ class PatientServiceTest {
 
     @Test
     void doitRetournerUnePageDePatients() {
+
         Patient patient = patient(
                 patientUuid,
                 "Diallo",
@@ -108,6 +114,7 @@ class PatientServiceTest {
 
     @Test
     void doitRechercherUnPatientAvecUnTexte() {
+
         Patient patient = patient(
                 patientUuid,
                 "Diallo",
@@ -139,7 +146,8 @@ class PatientServiceTest {
     }
 
     @Test
-    void doitRetournerLeDetailDUnPatientAvecSesParents() {
+    void doitRetournerLeDetailDUnPatientAvecSesParentsEtSesDonneesPediatriques() {
+
         Patient patient = patient(
                 patientUuid,
                 "Diallo",
@@ -178,6 +186,28 @@ class PatientServiceTest {
         assertThat(result.uuid()).isEqualTo(patientUuid);
         assertThat(result.nom()).isEqualTo("Diallo");
         assertThat(result.prenom()).isEqualTo("Amadou");
+        assertThat(result.dateNaissance())
+                .isEqualTo(LocalDate.of(2018, 5, 10));
+        assertThat(result.sexe())
+                .isEqualTo(Sexe.MASCULIN);
+
+        assertThat(result.poidsNaissanceKg())
+                .isEqualByComparingTo("3.25");
+
+        assertThat(result.groupeSanguin())
+                .isEqualTo(GroupeSanguin.A_POSITIF);
+
+        assertThat(result.statutSuivi())
+                .isEqualTo(StatutPatient.ACTIF);
+
+        assertThat(result.allergies())
+                .containsExactlyInAnyOrder(
+                        "Pénicilline",
+                        "Arachide"
+                );
+
+        assertThat(result.antecedentsNeonataux())
+                .containsExactly("Prématurité");
 
         assertThat(result.parents())
                 .hasSize(1);
@@ -200,6 +230,7 @@ class PatientServiceTest {
 
     @Test
     void doitLeverUneErreurSiPatientIntrouvable() {
+
         when(patientRepository.findByUuid(patientUuid))
                 .thenReturn(Optional.empty());
 
@@ -211,7 +242,8 @@ class PatientServiceTest {
     }
 
     @Test
-    void doitCreerUnPatientAvecUnParent() {
+    void doitCreerUnPatientAvecUnParentEtSesDonneesPediatriques() {
+
         CreerParentRequest parentRequest =
                 new CreerParentRequest(
                         "Diallo",
@@ -230,12 +262,25 @@ class PatientServiceTest {
                         relationRequest
                 );
 
+        Set<String> allergies =
+                Set.of("Pénicilline", "Arachide");
+
+        Set<String> antecedentsNeonataux =
+                Set.of("Prématurité");
+
         CreerPatientRequest request =
                 new CreerPatientRequest(
                         "Diallo",
                         "Amadou",
                         LocalDate.of(2018, 5, 10),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.25"),
+                        GroupeSanguin.A_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        allergies,
+                        antecedentsNeonataux,
                         List.of(parentPatientRequest)
                 );
 
@@ -261,14 +306,20 @@ class PatientServiceTest {
                 TypeRelation.MERE
         );
 
-        when(patientRepository.save(any(Patient.class)))
+        when(patientRepository.saveAndFlush(any(Patient.class)))
                 .thenReturn(patient);
 
-        when(parentRepository.save(any(Parent.class)))
+        when(parentRepository.saveAndFlush(any(Parent.class)))
                 .thenReturn(parent);
 
-        when(relationRepository.save(any(RelationParentPatient.class)))
-                .thenReturn(relation);
+        when(relationRepository.existsByPatientUuidAndParentUuid(
+                patientUuid,
+                parentUuid
+        )).thenReturn(false);
+
+        when(relationRepository.saveAndFlush(
+                any(RelationParentPatient.class)
+        )).thenReturn(relation);
 
         when(parentRepository.findByUuid(parentUuid))
                 .thenReturn(Optional.of(parent));
@@ -281,24 +332,48 @@ class PatientServiceTest {
         assertThat(result.nom()).isEqualTo("Diallo");
         assertThat(result.prenom()).isEqualTo("Amadou");
 
+        ArgumentCaptor<Patient> patientCaptor =
+                ArgumentCaptor.forClass(Patient.class);
+
+        verify(patientRepository)
+                .saveAndFlush(patientCaptor.capture());
+
+        Patient savedPatient = patientCaptor.getValue();
+
+        assertThat(savedPatient.getPoidsNaissanceKg())
+                .isEqualByComparingTo("3.25");
+
+        assertThat(savedPatient.getGroupeSanguin())
+                .isEqualTo(GroupeSanguin.A_POSITIF);
+
+        assertThat(savedPatient.getStatutSuivi())
+                .isEqualTo(StatutPatient.ACTIF);
+
+        assertThat(savedPatient.getAllergies())
+                .containsExactlyInAnyOrder(
+                        "Pénicilline",
+                        "Arachide"
+                );
+
+        assertThat(savedPatient.getAntecedentsNeonataux())
+                .containsExactly("Prématurité");
+
         assertThat(result.parents())
                 .hasSize(1);
 
         assertThat(result.parents().get(0).typeRelation())
                 .isEqualTo(TypeRelation.MERE);
 
-        verify(patientRepository)
-                .save(any(Patient.class));
-
         verify(parentRepository)
-                .save(any(Parent.class));
+                .saveAndFlush(any(Parent.class));
 
         verify(relationRepository)
-                .save(any(RelationParentPatient.class));
+                .saveAndFlush(any(RelationParentPatient.class));
     }
 
     @Test
     void doitCreerUnPatientAvecPlusieursParents() {
+
         UUID parentUuid1 = UUID.randomUUID();
         UUID parentUuid2 = UUID.randomUUID();
 
@@ -330,7 +405,7 @@ class PatientServiceTest {
                 TypeRelation.MERE
         );
 
-        when(patientRepository.save(any(Patient.class)))
+        when(patientRepository.saveAndFlush(any(Patient.class)))
                 .thenReturn(
                         patient(
                                 patientUuid,
@@ -341,11 +416,23 @@ class PatientServiceTest {
                         )
                 );
 
-        when(parentRepository.save(any(Parent.class)))
+        when(parentRepository.saveAndFlush(any(Parent.class)))
                 .thenReturn(parent1)
                 .thenReturn(parent2);
 
-        when(relationRepository.save(any(RelationParentPatient.class)))
+        when(relationRepository.existsByPatientUuidAndParentUuid(
+                patientUuid,
+                parentUuid1
+        )).thenReturn(false);
+
+        when(relationRepository.existsByPatientUuidAndParentUuid(
+                patientUuid,
+                parentUuid2
+        )).thenReturn(false);
+
+        when(relationRepository.saveAndFlush(
+                any(RelationParentPatient.class)
+        ))
                 .thenReturn(relation1)
                 .thenReturn(relation2);
 
@@ -389,6 +476,13 @@ class PatientServiceTest {
                         "Ibrahima",
                         LocalDate.of(2019, 2, 15),
                         Sexe.MASCULIN,
+                        new BigDecimal("3.10"),
+                        GroupeSanguin.O_POSITIF,
+                        StatutPatient.ACTIF,
+                        null,
+                        null,
+                        Set.of(),
+                        Set.of(),
                         List.of(parentRequest1, parentRequest2)
                 );
 
@@ -406,14 +500,15 @@ class PatientServiceTest {
                 );
 
         verify(parentRepository, times(2))
-                .save(any(Parent.class));
+                .saveAndFlush(any(Parent.class));
 
         verify(relationRepository, times(2))
-                .save(any(RelationParentPatient.class));
+                .saveAndFlush(any(RelationParentPatient.class));
     }
 
     @Test
-    void doitModifierUnPatient() {
+    void doitModifierUnPatientEtSesDonneesPediatriques() {
+
         Patient patient = patient(
                 patientUuid,
                 "Diallo",
@@ -425,6 +520,11 @@ class PatientServiceTest {
         when(patientRepository.findByUuid(patientUuid))
                 .thenReturn(Optional.of(patient));
 
+        when(patientRepository.saveAndFlush(any(Patient.class)))
+                .thenAnswer(invocation ->
+                        invocation.getArgument(0)
+                );
+
         when(relationRepository.findByPatientUuid(patientUuid))
                 .thenReturn(List.of());
 
@@ -433,11 +533,18 @@ class PatientServiceTest {
                         "Ba",
                         "Moussa",
                         LocalDate.of(2017, 8, 20),
-                        Sexe.MASCULIN
+                        Sexe.MASCULIN,
+                        new BigDecimal("3.40"),
+                        GroupeSanguin.O_POSITIF,
+                        Set.of("Lait"),
+                        Set.of("Ictère néonatal")
                 );
 
         PatientResponse result =
-                patientService.modifier(patientUuid, request);
+                patientService.modifier(
+                        patientUuid,
+                        request
+                );
 
         assertThat(result.nom())
                 .isEqualTo("Ba");
@@ -451,12 +558,28 @@ class PatientServiceTest {
         assertThat(result.sexe())
                 .isEqualTo(Sexe.MASCULIN);
 
+        assertThat(result.poidsNaissanceKg())
+                .isEqualByComparingTo("3.40");
+
+        assertThat(result.groupeSanguin())
+                .isEqualTo(GroupeSanguin.O_POSITIF);
+
+        assertThat(result.allergies())
+                .containsExactly("Lait");
+
+        assertThat(result.antecedentsNeonataux())
+                .containsExactly("Ictère néonatal");
+
         verify(patientRepository)
                 .findByUuid(patientUuid);
+
+        verify(patientRepository)
+                .saveAndFlush(patient);
     }
 
     @Test
     void doitModifierUnParent() {
+
         Parent parent = parent(
                 parentUuid,
                 "Diallo",
@@ -477,7 +600,10 @@ class PatientServiceTest {
                 );
 
         ParentResponse result =
-                patientService.modifierParent(parentUuid, request);
+                patientService.modifierParent(
+                        parentUuid,
+                        request
+                );
 
         assertThat(result.uuid())
                 .isEqualTo(parentUuid);
@@ -500,6 +626,7 @@ class PatientServiceTest {
 
     @Test
     void doitAjouterUnParentExistantAUnPatient() {
+
         Patient patient = patient(
                 patientUuid,
                 "Diallo",
@@ -533,11 +660,9 @@ class PatientServiceTest {
                 parentUuid
         )).thenReturn(false);
 
-        when(relationRepository.save(any(RelationParentPatient.class)))
-                .thenReturn(relation);
-
-        when(parentRepository.findByUuid(parentUuid))
-                .thenReturn(Optional.of(parent));
+        when(relationRepository.saveAndFlush(
+                any(RelationParentPatient.class)
+        )).thenReturn(relation);
 
         RelationParentPatientResponse result =
                 patientService.ajouterParentAuPatient(
@@ -558,10 +683,12 @@ class PatientServiceTest {
                 .isEqualTo(parentUuid);
 
         ArgumentCaptor<RelationParentPatient> captor =
-                ArgumentCaptor.forClass(RelationParentPatient.class);
+                ArgumentCaptor.forClass(
+                        RelationParentPatient.class
+                );
 
         verify(relationRepository)
-                .save(captor.capture());
+                .saveAndFlush(captor.capture());
 
         assertThat(captor.getValue().getPatientUuid())
                 .isEqualTo(patientUuid);
@@ -575,6 +702,7 @@ class PatientServiceTest {
 
     @Test
     void neDoitPasAjouterDeuxFoisLeMemeParentAuMemePatient() {
+
         when(patientRepository.findByUuid(patientUuid))
                 .thenReturn(Optional.of(
                         patient(
@@ -615,12 +743,17 @@ class PatientServiceTest {
                         "Ce parent est déjà associé à ce patient."
                 );
 
-        verify(relationRepository, never())
-                .save(any(RelationParentPatient.class));
+        verify(
+                relationRepository,
+                never()
+        ).saveAndFlush(
+                any(RelationParentPatient.class)
+        );
     }
 
     @Test
     void doitRetournerLesParentsDUnPatient() {
+
         Parent parent = parent(
                 parentUuid,
                 "Diallo",
@@ -667,6 +800,7 @@ class PatientServiceTest {
 
     @Test
     void doitRetournerLesEnfantsDUnParent() {
+
         UUID patientUuid2 = UUID.randomUUID();
 
         Patient enfant1 = patient(
@@ -750,6 +884,7 @@ class PatientServiceTest {
 
     @Test
     void doitSupprimerUneRelation() {
+
         RelationParentPatient relation =
                 relation(
                         relationUuid,
@@ -769,6 +904,7 @@ class PatientServiceTest {
 
     @Test
     void doitLeverUneErreurLorsquOnSupprimeUneRelationIntrouvable() {
+
         when(relationRepository.findByUuid(relationUuid))
                 .thenReturn(Optional.empty());
 
@@ -776,14 +912,19 @@ class PatientServiceTest {
                 patientService.supprimerRelation(relationUuid)
         )
                 .isInstanceOf(BusinessException.class)
-                .hasMessage("Relation parent-patient introuvable.");
+                .hasMessage(
+                        "Relation parent-patient introuvable."
+                );
 
-        verify(relationRepository, never())
-                .delete(any(RelationParentPatient.class));
+        verify(
+                relationRepository,
+                never()
+        ).delete(any(RelationParentPatient.class));
     }
 
     @Test
     void doitSupprimerUnPatientEtSesRelations() {
+
         RelationParentPatient relation =
                 relation(
                         relationUuid,
@@ -822,13 +963,46 @@ class PatientServiceTest {
             LocalDate dateNaissance,
             Sexe sexe
     ) {
+
         Patient patient = new Patient();
+
         patient.setUuid(uuid);
         patient.setNom(nom);
         patient.setPrenom(prenom);
         patient.setDateNaissance(dateNaissance);
         patient.setSexe(sexe);
-        patient.setRecordStatus(RecordStatus.ACTIVE);
+
+        patient.setPoidsNaissanceKg(
+                new BigDecimal("3.25")
+        );
+
+        patient.setGroupeSanguin(
+                GroupeSanguin.A_POSITIF
+        );
+
+        patient.setStatutSuivi(
+                StatutPatient.ACTIF
+        );
+
+        patient.setAllergies(
+                new HashSet<>(
+                        Set.of(
+                                "Pénicilline",
+                                "Arachide"
+                        )
+                )
+        );
+
+        patient.setAntecedentsNeonataux(
+                new HashSet<>(
+                        Set.of("Prématurité")
+                )
+        );
+
+        patient.setRecordStatus(
+                RecordStatus.ACTIVE
+        );
+
         return patient;
     }
 
@@ -838,12 +1012,15 @@ class PatientServiceTest {
             String prenom,
             String telephone
     ) {
+
         Parent parent = new Parent();
+
         parent.setUuid(uuid);
         parent.setNom(nom);
         parent.setPrenom(prenom);
         parent.setTelephone(telephone);
         parent.setRecordStatus(RecordStatus.ACTIVE);
+
         return parent;
     }
 
@@ -853,6 +1030,7 @@ class PatientServiceTest {
             UUID patientUuid,
             TypeRelation typeRelation
     ) {
+
         RelationParentPatient relation =
                 new RelationParentPatient();
 
