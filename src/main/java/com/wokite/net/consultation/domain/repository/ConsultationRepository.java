@@ -32,6 +32,10 @@ public interface ConsultationRepository extends JpaRepository<Consultation, Long
 
     boolean existsByRendezVousUuidAndRecordStatus(UUID rendezVousUuid, RecordStatus recordStatus);
 
+    List<Consultation> findTop5ByPatientUuidAndRecordStatusOrderByDateConsultationDesc(
+            UUID patientUuid, RecordStatus recordStatus
+    );
+
     @Query("""
             SELECT c
             FROM Consultation c
@@ -45,6 +49,27 @@ public interface ConsultationRepository extends JpaRepository<Consultation, Long
             """)
     Page<Consultation> rechercher(
             @Param("medecinUuid") UUID medecinUuid,
+            @Param("recordStatus") RecordStatus recordStatus,
+            @Param("typeConsultation") TypeConsultation typeConsultation,
+            @Param("statutConsultation") StatutConsultation statutConsultation,
+            @Param("annee") Integer annee,
+            @Param("mois") Integer mois,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT c
+            FROM Consultation c
+            WHERE c.patientUuid = :patientUuid
+              AND c.recordStatus = :recordStatus
+              AND (:typeConsultation IS NULL OR c.typeConsultation = :typeConsultation)
+              AND (:statutConsultation IS NULL OR c.statutConsultation = :statutConsultation)
+              AND (:annee IS NULL OR YEAR(c.dateConsultation) = :annee)
+              AND (:mois IS NULL OR MONTH(c.dateConsultation) = :mois)
+            ORDER BY c.dateConsultation DESC
+            """)
+    Page<Consultation> rechercherParPatient(
+            @Param("patientUuid") UUID patientUuid,
             @Param("recordStatus") RecordStatus recordStatus,
             @Param("typeConsultation") TypeConsultation typeConsultation,
             @Param("statutConsultation") StatutConsultation statutConsultation,

@@ -1,6 +1,7 @@
 package com.wokite.net.consultation.application.service;
 
 import com.wokite.net.consultation.application.dto.ConsultationListeResponse;
+import com.wokite.net.consultation.application.dto.ConsultationPatientRechercheRequest;
 import com.wokite.net.consultation.application.dto.ConsultationRechercheRequest;
 import com.wokite.net.consultation.application.dto.ConsultationResponse;
 import com.wokite.net.consultation.application.dto.CreerConsultationRequest;
@@ -26,6 +27,18 @@ public class ConsultationService {
 
     private final ConsultationRepository consultationRepository;
     private final CommonService commonService;
+
+    public Page<ConsultationListeResponse> rechercherParPatient(ConsultationPatientRechercheRequest request, Pageable pageable) {
+        return consultationRepository.rechercherParPatient(
+                request.getPatientUuid(),
+                RecordStatus.ACTIVE,
+                request.getTypeConsultation(),
+                request.getStatutConsultation(),
+                request.getAnnee(),
+                request.getMois(),
+                pageable
+        ).map(this::toListeResponse);
+    }
 
     public Page<ConsultationListeResponse> rechercher(ConsultationRechercheRequest criteria, Pageable pageable) {
         verifierFiltresDate(criteria);
@@ -68,6 +81,14 @@ public class ConsultationService {
         UUID medecinUuid = commonService.getCurrentUserUuid();
         return consultationRepository.findByMedecinUuidAndRecordStatusOrderByDateConsultationDesc(
                         medecinUuid, RecordStatus.ACTIVE)
+                .stream()
+                .map(this::toListeResponse)
+                .toList();
+    }
+
+    public List<ConsultationListeResponse> rechercherDernieresParPatient(UUID patientUuid) {
+        return consultationRepository.findTop5ByPatientUuidAndRecordStatusOrderByDateConsultationDesc(
+                        patientUuid, RecordStatus.ACTIVE)
                 .stream()
                 .map(this::toListeResponse)
                 .toList();

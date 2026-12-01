@@ -1,6 +1,7 @@
 package com.wokite.net.consultation.controller;
 
 import com.wokite.net.consultation.application.dto.ConsultationListeResponse;
+import com.wokite.net.consultation.application.dto.ConsultationPatientRechercheRequest;
 import com.wokite.net.consultation.application.dto.ConsultationRechercheRequest;
 import com.wokite.net.consultation.application.dto.ConsultationResponse;
 import com.wokite.net.consultation.application.dto.CreerConsultationRequest;
@@ -34,12 +35,31 @@ public class ConsultationController {
 
     private final ConsultationService consultationService;
 
+    @PostMapping("/patient/search/page")
+    @ResponseStatus(HttpStatus.OK)
+    public ResponseVO<Page<ConsultationListeResponse>> rechercherParPatient(
+            @Valid @RequestBody ConsultationPatientRechercheRequest request,
+            Pageable pageable
+    ) {
+        return new ResponseVOBuilder<Page<ConsultationListeResponse>>()
+                .addData(consultationService.rechercherParPatient(request, pageable))
+                .build();
+    }
+
     @PostMapping("/search/page")
     @ResponseStatus(HttpStatus.OK)
     public ResponseVO<Page<ConsultationListeResponse>> rechercher(@RequestBody ConsultationRechercheRequest request, Pageable pageable) {
         return new ResponseVOBuilder<Page<ConsultationListeResponse>>()
                 .addData(consultationService.rechercher(request, pageable))
                 .build();
+    }
+
+    @GetMapping("/patient/{patientUuid}/dernieres")
+    @ResponseStatus(HttpStatus.OK)
+    public List<ConsultationListeResponse> rechercherDernieresParPatient(
+            @PathVariable UUID patientUuid
+    ) {
+        return consultationService.rechercherDernieresParPatient(patientUuid);
     }
 
     @GetMapping("/patient/{patientUuid}")
