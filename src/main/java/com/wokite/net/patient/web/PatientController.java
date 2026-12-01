@@ -52,15 +52,12 @@ public class PatientController {
 
     @PostMapping
     public ResponseEntity<PatientResponse> creer(@Valid @RequestBody CreerPatientRequest request) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(patientService.creer(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(patientService.creer(request));
     }
 
     @PutMapping("/{patientUuid}")
     public ResponseEntity<PatientResponse> modifier(@PathVariable UUID patientUuid, @Valid @RequestBody ModifierPatientRequest request) {
-        return ResponseEntity.ok(
-                patientService.modifier(patientUuid, request));
+        return ResponseEntity.ok(patientService.modifier(patientUuid, request));
     }
 
     @DeleteMapping("/{patientUuid}")
@@ -81,25 +78,17 @@ public class PatientController {
 
     @PutMapping("/parents/{parentUuid}")
     public ResponseEntity<ParentResponse> modifierParent(@PathVariable UUID parentUuid, @Valid @RequestBody ModifierParentRequest request) {
-        return ResponseEntity.ok(
-                patientService.modifierParent(parentUuid, request));
+        return ResponseEntity.ok(patientService.modifierParent(parentUuid, request));
     }
 
     @PostMapping("/{patientUuid}/parents/{parentUuid}")
     public ResponseEntity<RelationParentPatientResponse> ajouterParentAuPatient(
-            @PathVariable UUID patientUuid,
-            @PathVariable UUID parentUuid,
+            @PathVariable UUID patientUuid, @PathVariable UUID parentUuid,
             @Valid @RequestBody RelationParentPatientRequest request
     ) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(
-                        patientService.ajouterParentAuPatient(
-                                patientUuid,
-                                parentUuid,
-                                request
-                        )
-                );
+                .body(patientService.ajouterParentAuPatient(patientUuid, parentUuid, request));
     }
 
     @DeleteMapping("/relations/{relationUuid}")
