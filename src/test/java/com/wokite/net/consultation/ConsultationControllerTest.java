@@ -74,20 +74,13 @@ class ConsultationControllerTest {
                         RecordStatus.ACTIVE
                 );
 
-        Page<ConsultationListeResponse> page =
-                new PageImpl<>(
-                        List.of(response),
-                        PageRequest.of(0, 20),
-                        1
-                );
+        Page<ConsultationListeResponse> page = new PageImpl<>(
+                List.of(response), PageRequest.of(0, 20), 1
+        );
 
-        ConsultationRechercheRequest request =
-                new ConsultationRechercheRequest(
-                        TypeConsultation.SUIVI,
-                        StatutConsultation.EN_COURS,
-                        11,
-                        2026
-                );
+        ConsultationRechercheRequest request = new ConsultationRechercheRequest(
+                TypeConsultation.SUIVI, StatutConsultation.EN_COURS, 11, 2026
+        );
 
         when(
                 consultationService.rechercher(
@@ -217,27 +210,21 @@ class ConsultationControllerTest {
 
     @Test
     void shouldStartConsultation() throws Exception {
-        CreerConsultationRequest request =
-                creerRequest();
+        CreerConsultationRequest request = creerRequest();
 
-        doNothing().when(consultationService).demarrer(
-                any(CreerConsultationRequest.class)
-        );
+        ConsultationResponse response = consultationResponse();
 
-        mockMvc.perform(
-                        post("/consultations/demarrer")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(
-                                        objectMapper.writeValueAsString(request)
-                                )
-                )
+        when(consultationService.demarrer(any(CreerConsultationRequest.class))).thenReturn(response);
+
+        mockMvc.perform(post("/consultations/demarrer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(
-                        jsonPath("$").doesNotExist()
-                );
+                .andExpect(jsonPath("$.uuid").value(consultationUuid.toString()))
+                .andExpect(jsonPath("$.patientUuid").value(patientUuid.toString()))
+                .andExpect(jsonPath("$.statut").value("EN_COURS"));
 
-        verify(consultationService)
-                .demarrer(any(CreerConsultationRequest.class));
+        verify(consultationService).demarrer(any(CreerConsultationRequest.class));
     }
 
     @Test

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -308,26 +309,34 @@ class ConsultationServiceTest {
 
     @Test
     void shouldStartConsultation() {
-        CreerConsultationRequest request =
-                creerRequest();
+        CreerConsultationRequest request = creerRequest();
 
         when(commonService.getCurrentUserUuid())
                 .thenReturn(medecinUuid);
 
-        when(
-                consultationRepository.existsByRendezVousUuidAndRecordStatus(
-                        rendezVousUuid,
-                        RecordStatus.ACTIVE
-                )
-        ).thenReturn(false);
+        when(consultationRepository.saveAndFlush(any(Consultation.class)))
+                .thenAnswer(invocation -> {
+                    Consultation consultation =
+                            invocation.getArgument(0);
 
-        consultationService.demarrer(request);
+                    consultation.setUuid(consultationUuid);
 
-        verify(consultationRepository)
-                .existsByRendezVousUuidAndRecordStatus(
-                        rendezVousUuid,
-                        RecordStatus.ACTIVE
-                );
+                    return consultation;
+                });
+
+        ConsultationResponse response =
+                consultationService.demarrer(request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.uuid()).isEqualTo(consultationUuid);
+        assertThat(response.patientUuid()).isEqualTo(patientUuid);
+        assertThat(response.medecinUuid()).isEqualTo(medecinUuid);
+        assertThat(response.rendezVousUuid()).isEqualTo(rendezVousUuid);
+        assertThat(response.statut())
+                .isEqualTo(StatutConsultation.EN_COURS);
+
+        verify(commonService)
+                .getCurrentUserUuid();
 
         verify(consultationRepository)
                 .saveAndFlush(any(Consultation.class));
@@ -335,27 +344,45 @@ class ConsultationServiceTest {
 
     @Test
     void shouldStartConsultationWithoutAppointment() {
-        CreerConsultationRequest request =
-                new CreerConsultationRequest(
-                        patientUuid,
-                        null,
-                        LocalDateTime.of(2026, 11, 30, 10, 30),
-                        TypeConsultation.PREMIERE_CONSULTATION,
-                        "Fièvre",
-                        "Fièvre depuis deux jours",
-                        "Examen clinique normal",
-                        null,
-                        "Surveillance",
-                        new BigDecimal("12.50"),
-                        new BigDecimal("90.0"),
-                        new BigDecimal("48.0"),
-                        new BigDecimal("38.2")
-                );
+        CreerConsultationRequest request = new CreerConsultationRequest(
+                patientUuid,
+                null,
+                LocalDateTime.of(2026, 11, 30, 10, 30),
+                TypeConsultation.PREMIERE_CONSULTATION,
+                "Fièvre",
+                "Fièvre depuis deux jours",
+                "Examen clinique normal",
+                null,
+                "Surveillance",
+                new BigDecimal("12.50"),
+                new BigDecimal("90.0"),
+                new BigDecimal("48.0"),
+                new BigDecimal("38.2")
+        );
 
         when(commonService.getCurrentUserUuid())
                 .thenReturn(medecinUuid);
 
-        consultationService.demarrer(request);
+        when(consultationRepository.saveAndFlush(any(Consultation.class)))
+                .thenAnswer(invocation -> {
+                    Consultation consultation =
+                            invocation.getArgument(0);
+
+                    consultation.setUuid(consultationUuid);
+
+                    return consultation;
+                });
+
+        ConsultationResponse response =
+                consultationService.demarrer(request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.uuid()).isEqualTo(consultationUuid);
+        assertThat(response.patientUuid()).isEqualTo(patientUuid);
+        assertThat(response.medecinUuid()).isEqualTo(medecinUuid);
+        assertThat(response.rendezVousUuid()).isNull();
+        assertThat(response.statut())
+                .isEqualTo(StatutConsultation.EN_COURS);
 
         verify(
                 consultationRepository,
