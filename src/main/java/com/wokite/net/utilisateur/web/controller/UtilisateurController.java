@@ -1,6 +1,7 @@
 package com.wokite.net.utilisateur.web.controller;
 
 import com.wokite.net.utilisateur.application.dto.CreerUtilisateurRequest;
+import com.wokite.net.utilisateur.application.dto.MedecinResponse;
 import com.wokite.net.utilisateur.application.dto.ModifierUtilisateurRequest;
 import com.wokite.net.utilisateur.application.dto.UtilisateurResponse;
 import com.wokite.net.utilisateur.application.service.UtilisateurService;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -47,6 +49,11 @@ public class UtilisateurController {
     @PreAuthorize("isAuthenticated()")
     public UtilisateurResponse modifier(@PathVariable UUID uuid, @Valid @RequestBody ModifierUtilisateurRequest r) {
         return service.modifier(uuid, r);
+    }
+
+    @GetMapping("/medecins")
+    public ResponseEntity<List<MedecinResponse>> rechercherMedecins() {
+        return ResponseEntity.ok(service.rechercherMedecins());
     }
 
     @DeleteMapping("/{uuid}")

@@ -1,5 +1,6 @@
 package com.wokite.net.utilisateur.application.service;
 
+import com.wokite.net.shared.security.service.CommonService;
 import com.wokite.net.utilisateur.application.dto.CreerUtilisateurRequest;
 import com.wokite.net.utilisateur.domain.model.ProviderAuthentification;
 import com.wokite.net.utilisateur.domain.model.Role;
@@ -28,10 +29,11 @@ class UtilisateurServiceTest {
     @Mock
     PasswordEncoder encoder;
     UtilisateurService service;
+    CommonService  commonService;
 
     @BeforeEach
     void setUp() {
-        service = new UtilisateurService(users, roles, encoder);
+        service = new UtilisateurService(users, roles, encoder, commonService);
     }
 
     @Test

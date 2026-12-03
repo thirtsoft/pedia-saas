@@ -3,7 +3,8 @@ spring:
     name: pedia-saas
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/pediasaas}
+  #  url: ${DB_URL:jdbc:postgresql://localhost:5432/pediasaas}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pediasaas?currentSchema=${DB_SCHEMA:pediasaas}}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
