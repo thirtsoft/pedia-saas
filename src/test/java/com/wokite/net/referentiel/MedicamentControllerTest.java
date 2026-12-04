@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wokite.net.referentiel.application.dto.CreerMedicamentRequest;
 import com.wokite.net.referentiel.application.dto.MedicamentResponse;
 import com.wokite.net.referentiel.application.service.MedicamentService;
+import com.wokite.net.referentiel.application.service.VaccinReferentielService;
 import com.wokite.net.referentiel.web.ReferentielController;
 import com.wokite.net.shared.persistence.RecordStatus;
 import com.wokite.net.shared.security.JwtService;
@@ -35,6 +36,9 @@ class MedicamentControllerTest {
 
     @MockitoBean
     private MedicamentService service;
+
+    @MockitoBean
+    private VaccinReferentielService vaccinReferentielService;
 
     @MockitoBean
     private JwtService jwtService;

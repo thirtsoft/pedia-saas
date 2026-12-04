@@ -1,6 +1,6 @@
 package com.wokite.net.referentiel.domain.repository;
 
-import com.wokite.net.rendezvous.domain.model.Etat;
+import com.wokite.net.referentiel.domain.model.Etat;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

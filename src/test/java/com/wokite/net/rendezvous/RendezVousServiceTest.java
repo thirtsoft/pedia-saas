@@ -1,5 +1,6 @@
 package com.wokite.net.rendezvous;
 
+import com.wokite.net.referentiel.domain.model.Etat;
 import com.wokite.net.referentiel.domain.repository.EtatRepository;
 import com.wokite.net.rendezvous.application.dto.RendezVousCreateRequest;
 import com.wokite.net.rendezvous.application.dto.RendezVousResponse;
@@ -7,7 +8,6 @@ import com.wokite.net.rendezvous.application.dto.RendezVousUpdateRequest;
 import com.wokite.net.rendezvous.application.service.RendezVousService;
 import com.wokite.net.rendezvous.domain.exception.ConflitRendezVousException;
 import com.wokite.net.rendezvous.domain.exception.RendezVousNotFoundException;
-import com.wokite.net.rendezvous.domain.model.Etat;
 import com.wokite.net.rendezvous.domain.model.RendezVous;
 import com.wokite.net.rendezvous.domain.model.TypeRendezVous;
 import com.wokite.net.rendezvous.domain.repository.RendezVousRepository;
@@ -60,7 +60,7 @@ class RendezVousServiceTest {
 
         TenantContext.setTenantUuid(entrepriseUuid);
 
-        etatProgramme = new Etat("PROGRAMME","Programmé");
+        etatProgramme = new Etat("PROGRAMME", "Programmé");
     }
 
     @AfterEach
@@ -401,7 +401,7 @@ class RendezVousServiceTest {
         saved.setUuid(rendezVousUuid);
         saved.setPatientUuid(patientUuid);
         saved.setMedecinUuid(medecinUuid);
-        saved.setDateHeureDebut( LocalDateTime.of(2026, 12, 10, 15, 0));
+        saved.setDateHeureDebut(LocalDateTime.of(2026, 12, 10, 15, 0));
         saved.setDureeMinutes(30);
         saved.setTypeRendezVous(TypeRendezVous.CONSULTATION);
         saved.setMotif("Consultation");

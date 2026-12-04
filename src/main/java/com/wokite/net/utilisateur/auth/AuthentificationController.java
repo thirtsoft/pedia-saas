@@ -38,4 +38,9 @@ public class AuthentificationController {
     public ResponseEntity<LoginResponse> loginAvecGoogle(@Valid @RequestBody GoogleLoginRequest request) {
         return ResponseEntity.ok(service.loginAvecGoogle(request));
     }
+
+    @PostMapping("/refresh-session")
+    public ResponseEntity<LoginResponse> actualiserSession() {
+        return ResponseEntity.ok(service.actualiserSession());
+    }
 }

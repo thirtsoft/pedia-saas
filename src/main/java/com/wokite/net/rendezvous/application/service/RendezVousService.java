@@ -1,6 +1,7 @@
 package com.wokite.net.rendezvous.application.service;
 
 import com.wokite.net.referentiel.domain.exception.EtatNotFoundException;
+import com.wokite.net.referentiel.domain.model.Etat;
 import com.wokite.net.referentiel.domain.repository.EtatRepository;
 import com.wokite.net.rendezvous.application.dto.RendezVousCreateRequest;
 import com.wokite.net.rendezvous.application.dto.RendezVousPatientRechercheRequest;
@@ -9,7 +10,6 @@ import com.wokite.net.rendezvous.application.dto.RendezVousResponse;
 import com.wokite.net.rendezvous.application.dto.RendezVousUpdateRequest;
 import com.wokite.net.rendezvous.domain.exception.ConflitRendezVousException;
 import com.wokite.net.rendezvous.domain.exception.RendezVousNotFoundException;
-import com.wokite.net.rendezvous.domain.model.Etat;
 import com.wokite.net.rendezvous.domain.model.RendezVous;
 import com.wokite.net.rendezvous.domain.repository.RendezVousRepository;
 import com.wokite.net.shared.security.service.CommonService;

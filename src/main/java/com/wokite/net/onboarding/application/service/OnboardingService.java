@@ -30,16 +30,10 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@Transactional(readOnly = true)
 public class OnboardingService {
 
-    private static final String ROLE_MEDECIN_INDEPENDANT =
-            RoleOnboardingCode.MEDECIN_INDEPENDANT.name();
-
-    private static final String ROLE_ADMIN_CABINET =
-            RoleOnboardingCode.ADMIN_CABINET.name();
-
-    private static final String ROLE_CABINET = "CABINET";
+    private static final String ROLE_MEDECIN_INDEPENDANT = RoleOnboardingCode.MEDECIN_INDEPENDANT.name();
+    private static final String ROLE_ADMIN_CABINET = RoleOnboardingCode.ADMIN_CABINET.name();
 
     private final OnboardingRepository onboardings;
     private final CommonService commonService;
@@ -67,11 +61,11 @@ public class OnboardingService {
         this.abonnementExternalService = abonnementExternalService;
     }
 
-    @Transactional
     public OnboardingResponse creer(UUID utilisateurUuid) {
         return onboardings.findByUtilisateurUuid(utilisateurUuid)
                 .map(this::toResponse)
                 .orElseGet(() -> {
+
                     Instant now = Instant.now();
 
                     Onboarding onboarding = new Onboarding();
@@ -81,7 +75,7 @@ public class OnboardingService {
                     onboarding.setStartedAt(now);
                     onboarding.setLastActivityAt(now);
 
-                    return toResponse(onboardings.save(onboarding));
+                    return toResponse(onboardings.saveAndFlush(onboarding));
                 });
     }
 
@@ -90,14 +84,18 @@ public class OnboardingService {
     }
 
     @Transactional
-    public OnboardingResponse mettreAJourEtape(
-            UUID utilisateurUuid,
-            OnboardingStepCode stepCode
-    ) {
+    public OnboardingResponse mettreAJourEtape(UUID utilisateurUuid, OnboardingStepCode stepCode) {
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
 
         if (onboarding.getOnboardingStatus() == OnboardingStatus.TERMINE) {
             return toResponse(onboarding);
+        }
+
+        if (onboarding.getOnboardingStatus() == OnboardingStatus.ABANDONNE) {
+            throw new BusinessException(
+                    ErrorCode.BUSINESS_ERROR,
+                    "Cet onboarding a été abandonné."
+            );
         }
 
         onboarding.setCurrentStep(stepCode);
@@ -111,10 +109,7 @@ public class OnboardingService {
 
     @Deprecated
     @Transactional
-    public OnboardingResponse terminer(
-            UUID utilisateurUuid,
-            UUID entrepriseUuid
-    ) {
+    public OnboardingResponse terminer(UUID utilisateurUuid, UUID entrepriseUuid) {
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
 
         Instant now = Instant.now();
@@ -132,10 +127,8 @@ public class OnboardingService {
 
     @Transactional
     public OnboardingResponse enregistrerErreur(
-            UUID utilisateurUuid,
-            OnboardingStepCode stepCode,
-            String errorCode,
-            String errorMessage
+            UUID utilisateurUuid, OnboardingStepCode stepCode,
+            String errorCode, String errorMessage
     ) {
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
 
@@ -171,10 +164,8 @@ public class OnboardingService {
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
 
         verifierOnboardingModifiable(onboarding);
-        verifierEtapeCourante(onboarding, OnboardingStepCode.CHOIX_ROLE);
 
-        RoleExternalService.RoleOnboardingInfo role =
-                roleExternalService.rechercherRoleDisponible(request.roleUuid());
+        RoleExternalService.RoleOnboardingInfo role = roleExternalService.rechercherRoleDisponible(request.roleUuid());
 
         if (role == null) {
             throw new BusinessException(
@@ -191,9 +182,11 @@ public class OnboardingService {
         }
 
         onboarding.setRoleUuid(role.uuid());
+
         onboarding.setCurrentStep(OnboardingStepCode.INFORMATIONS_ENTREPRISE);
         onboarding.setOnboardingStatus(OnboardingStatus.EN_COURS);
         onboarding.setLastActivityAt(Instant.now());
+        onboarding.setCompletedAt(null);
         onboarding.setErrorCode(null);
         onboarding.setErrorMessage(null);
 
@@ -202,14 +195,9 @@ public class OnboardingService {
 
     @Transactional
     public OnboardingResponse renseignerEntreprise(OnboardingEntrepriseRequest request) {
-
         UUID utilisateurUuid = commonService.getCurrentUserUuid();
-
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
-
         verifierOnboardingModifiable(onboarding);
-        verifierEtapeCourante(onboarding, OnboardingStepCode.INFORMATIONS_ENTREPRISE);
-
         if (onboarding.getRoleUuid() == null) {
             throw new BusinessException(
                     ErrorCode.BUSINESS_ERROR,
@@ -228,13 +216,15 @@ public class OnboardingService {
             );
         }
 
-        onboarding.setNomEntreprise(request.nom().trim());
-        onboarding.setTelephoneEntreprise(request.telephone().trim());
+        onboarding.setNomEntreprise(normaliserNullable(request.nom()));
+        onboarding.setTelephoneEntreprise(normaliserNullable(request.telephone()));
         onboarding.setEmailEntreprise(normaliserNullable(request.email()));
         onboarding.setAdresseEntreprise(normaliserNullable(request.adresse()));
+
         onboarding.setCurrentStep(OnboardingStepCode.CHOIX_PLAN);
         onboarding.setOnboardingStatus(OnboardingStatus.EN_COURS);
         onboarding.setLastActivityAt(Instant.now());
+        onboarding.setCompletedAt(null);
         onboarding.setErrorCode(null);
         onboarding.setErrorMessage(null);
 
@@ -243,13 +233,22 @@ public class OnboardingService {
 
     @Transactional
     public OnboardingResponse choisirPlan(OnboardingPlanRequest request) {
-
         UUID utilisateurUuid = commonService.getCurrentUserUuid();
-
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
-
         verifierOnboardingModifiable(onboarding);
-        verifierEtapeCourante(onboarding, OnboardingStepCode.CHOIX_PLAN);
+        if (onboarding.getRoleUuid() == null) {
+            throw new BusinessException(
+                    ErrorCode.BUSINESS_ERROR,
+                    "Le profil professionnel doit être sélectionné avant la formule d'abonnement."
+            );
+        }
+
+        if (isBlank(onboarding.getNomEntreprise()) || isBlank(onboarding.getTelephoneEntreprise())) {
+            throw new BusinessException(
+                    ErrorCode.BUSINESS_ERROR,
+                    "Les informations de l'entreprise doivent être renseignées avant la formule d'abonnement."
+            );
+        }
 
         PlanAbonnementExternalService.PlanOnboardingInfo plan = planAbonnementExternalService.rechercherPlanDisponible(
                 request.planUuid()
@@ -263,9 +262,11 @@ public class OnboardingService {
         }
 
         onboarding.setPlanUuid(plan.uuid());
+
         onboarding.setCurrentStep(OnboardingStepCode.VALIDATION);
         onboarding.setOnboardingStatus(OnboardingStatus.EN_COURS);
         onboarding.setLastActivityAt(Instant.now());
+        onboarding.setCompletedAt(null);
         onboarding.setErrorCode(null);
         onboarding.setErrorMessage(null);
 
@@ -273,11 +274,8 @@ public class OnboardingService {
     }
 
     public OnboardingRecapitulatifResponse rechercherRecapitulatif() {
-
         UUID utilisateurUuid = commonService.getCurrentUserUuid();
-
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
-
         verifierOnboardingModifiable(onboarding);
         verifierDonneesCompletesPourRecapitulatif(onboarding);
 
@@ -303,18 +301,19 @@ public class OnboardingService {
             );
         }
 
-        List<OnboardingRecapitulatifFonctionnaliteResponse> fonctionnalites = planAbonnementExternalService
-                .rechercherFonctionnalites(plan.uuid())
-                .stream()
-                .map(fonctionnalite ->
-                        new OnboardingRecapitulatifFonctionnaliteResponse(
-                                fonctionnalite.uuid(),
-                                fonctionnalite.code(),
-                                fonctionnalite.nom(),
-                                fonctionnalite.description()
+        List<OnboardingRecapitulatifFonctionnaliteResponse> fonctionnalites =
+                planAbonnementExternalService
+                        .rechercherFonctionnalites(plan.uuid())
+                        .stream()
+                        .map(fonctionnalite ->
+                                new OnboardingRecapitulatifFonctionnaliteResponse(
+                                        fonctionnalite.uuid(),
+                                        fonctionnalite.code(),
+                                        fonctionnalite.nom(),
+                                        fonctionnalite.description()
+                                )
                         )
-                )
-                .toList();
+                        .toList();
 
         return new OnboardingRecapitulatifResponse(
                 role.uuid(),
@@ -335,11 +334,8 @@ public class OnboardingService {
 
     @Transactional
     public OnboardingResponse finaliserOnboarding() {
-
         UUID utilisateurUuid = commonService.getCurrentUserUuid();
-
         Onboarding onboarding = trouverParUtilisateur(utilisateurUuid);
-
         verifierOnboardingModifiable(onboarding);
         verifierDonneesCompletesPourFinalisation(onboarding);
 
@@ -354,10 +350,9 @@ public class OnboardingService {
             );
         }
 
-        PlanAbonnementExternalService.PlanOnboardingInfo plan =
-                planAbonnementExternalService.rechercherPlanDisponible(
-                        onboarding.getPlanUuid()
-                );
+        PlanAbonnementExternalService.PlanOnboardingInfo plan = planAbonnementExternalService.rechercherPlanDisponible(
+                onboarding.getPlanUuid()
+        );
 
         if (plan == null) {
             throw new BusinessException(
@@ -367,24 +362,30 @@ public class OnboardingService {
         }
 
         String typeEntreprise = determinerTypeEntreprise(role.code());
+        UUID entrepriseUuid = onboarding.getEntrepriseUuid();
 
-        EntrepriseExternalService.EntrepriseOnboardingInfo entreprise =
-                entrepriseExternalService.creer(
-                        onboarding.getNomEntreprise(),
-                        onboarding.getTelephoneEntreprise(),
-                        onboarding.getEmailEntreprise(),
-                        onboarding.getAdresseEntreprise(),
-                        typeEntreprise
-                );
+        if (entrepriseUuid == null) {
+            EntrepriseExternalService.EntrepriseOnboardingInfo entreprise =
+                    entrepriseExternalService.creer(
+                            onboarding.getNomEntreprise(),
+                            onboarding.getTelephoneEntreprise(),
+                            onboarding.getEmailEntreprise(),
+                            onboarding.getAdresseEntreprise(),
+                            typeEntreprise
+                    );
+
+            entrepriseUuid = entreprise.uuid();
+            onboarding.setEntrepriseUuid(entrepriseUuid);
+        }
 
         try {
-            TenantContext.setTenantUuid(entreprise.uuid());
+            TenantContext.setTenantUuid(entrepriseUuid);
 
-            utilisateurExternalService.rattacherEntreprise(utilisateurUuid, entreprise.uuid());
+            utilisateurExternalService.rattacherEntreprise(utilisateurUuid, entrepriseUuid);
 
             utilisateurExternalService.affecterRole(utilisateurUuid, role.uuid());
 
-            abonnementExternalService.creerEssai(entreprise.uuid(), plan.uuid(), LocalDate.now());
+            abonnementExternalService.creerEssai(entrepriseUuid, plan.uuid(), LocalDate.now());
 
         } finally {
             TenantContext.clear();
@@ -392,7 +393,6 @@ public class OnboardingService {
 
         Instant now = Instant.now();
 
-        onboarding.setEntrepriseUuid(entreprise.uuid());
         onboarding.setOnboardingStatus(OnboardingStatus.TERMINE);
         onboarding.setCurrentStep(OnboardingStepCode.VALIDATION);
         onboarding.setCompletedAt(now);
@@ -404,14 +404,12 @@ public class OnboardingService {
     }
 
     private void verifierOnboardingModifiable(Onboarding onboarding) {
-
         if (onboarding.getOnboardingStatus() == OnboardingStatus.TERMINE) {
             throw new BusinessException(
                     ErrorCode.BUSINESS_ERROR,
                     "L'onboarding est déjà terminé."
             );
         }
-
         if (onboarding.getOnboardingStatus() == OnboardingStatus.ABANDONNE) {
             throw new BusinessException(
                     ErrorCode.BUSINESS_ERROR,
@@ -420,25 +418,13 @@ public class OnboardingService {
         }
     }
 
-    private void verifierEtapeCourante(Onboarding onboarding, OnboardingStepCode expectedStep) {
-
-        if (onboarding.getCurrentStep() != expectedStep) {
-            throw new BusinessException(
-                    ErrorCode.BUSINESS_ERROR,
-                    "L'étape actuelle de l'onboarding ne permet pas cette opération."
-            );
-        }
-    }
-
     private void verifierDonneesCompletesPourRecapitulatif(Onboarding onboarding) {
-
         if (onboarding.getRoleUuid() == null) {
             throw new BusinessException(
                     ErrorCode.BUSINESS_ERROR,
                     "Le profil professionnel n'a pas été sélectionné."
             );
         }
-
         if (isBlank(onboarding.getNomEntreprise())) {
             throw new BusinessException(
                     ErrorCode.BUSINESS_ERROR,
@@ -459,8 +445,6 @@ public class OnboardingService {
                     "La formule n'a pas été sélectionnée."
             );
         }
-
-        verifierEtapeCourante(onboarding, OnboardingStepCode.VALIDATION);
     }
 
     private void verifierDonneesCompletesPourFinalisation(Onboarding onboarding) {
@@ -472,13 +456,12 @@ public class OnboardingService {
     }
 
     private String determinerTypeEntreprise(String roleCode) {
-
         if (ROLE_MEDECIN_INDEPENDANT.equals(roleCode)) {
             return ROLE_MEDECIN_INDEPENDANT;
         }
 
         if (ROLE_ADMIN_CABINET.equals(roleCode)) {
-            return ROLE_CABINET;
+            return ROLE_ADMIN_CABINET;
         }
 
         throw new BusinessException(
@@ -498,6 +481,12 @@ public class OnboardingService {
                 onboarding.getUuid(),
                 onboarding.getUtilisateurUuid(),
                 onboarding.getEntrepriseUuid(),
+                onboarding.getRoleUuid(),
+                onboarding.getNomEntreprise(),
+                onboarding.getTelephoneEntreprise(),
+                onboarding.getEmailEntreprise(),
+                onboarding.getAdresseEntreprise(),
+                onboarding.getPlanUuid(),
                 onboarding.getOnboardingStatus(),
                 onboarding.getCurrentStep(),
                 onboarding.getStartedAt(),
@@ -512,9 +501,7 @@ public class OnboardingService {
         if (value == null) {
             return null;
         }
-
         String normalized = value.trim();
-
         return normalized.isBlank() ? null : normalized;
     }
 

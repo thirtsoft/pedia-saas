@@ -6,6 +6,7 @@ import com.wokite.net.onboarding.application.service.OnboardingService;
 import com.wokite.net.shared.persistence.RecordStatus;
 import com.wokite.net.shared.security.AuthenticatedUser;
 import com.wokite.net.shared.security.JwtService;
+import com.wokite.net.shared.security.service.CommonService;
 import com.wokite.net.utilisateur.auth.dto.GoogleLoginRequest;
 import com.wokite.net.utilisateur.auth.dto.InscriptionResponse;
 import com.wokite.net.utilisateur.auth.dto.InscrireUtilisateurRequest;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class AuthentificationService {
@@ -33,19 +35,22 @@ public class AuthentificationService {
     private final OnboardingService onboardingService;
     private final JwtService jwtService;
     private final GoogleTokenVerifierService googleTokenVerifierService;
+    private final CommonService commonService;
 
     public AuthentificationService(
             UtilisateurRepository users,
             PasswordEncoder encoder,
             OnboardingService onboardingService,
             JwtService jwtService,
-            GoogleTokenVerifierService googleTokenVerifierService) {
+            GoogleTokenVerifierService googleTokenVerifierService,
+            CommonService commonService) {
 
         this.users = users;
         this.encoder = encoder;
         this.onboardingService = onboardingService;
         this.jwtService = jwtService;
         this.googleTokenVerifierService = googleTokenVerifierService;
+        this.commonService = commonService;
     }
 
     @Transactional
@@ -79,56 +84,48 @@ public class AuthentificationService {
 
         String email = normaliserEmail(request.email());
 
-        Utilisateur utilisateur = users.findByEmailIgnoreCase(email).orElseThrow(IdentifiantsInvalidesException::new);
+        Utilisateur utilisateur = users.findByEmailIgnoreCase(email)
+                .orElseThrow(IdentifiantsInvalidesException::new);
 
         if (utilisateur.getRecordStatus() != RecordStatus.ACTIVE) {
             throw new IdentifiantsInvalidesException();
         }
 
-        if (utilisateur.getMotDePasse() == null || !encoder.matches(request.motDePasse(), utilisateur.getMotDePasse())) {
+        if (utilisateur.getMotDePasse() == null
+                || !encoder.matches(request.motDePasse(), utilisateur.getMotDePasse())) {
 
             throw new IdentifiantsInvalidesException();
         }
 
-        String role = utilisateur.getRole() == null ? null : utilisateur.getRole().getCode();
+        return construireSession(utilisateur);
+    }
 
-        TypeRole typeRole = utilisateur.getRole() == null ? null : utilisateur.getRole().getTypeRole();
+    @Transactional(readOnly = true)
+    public LoginResponse actualiserSession() {
 
-        Set<String> permissions = Set.of();
+        UUID utilisateurUuid = commonService.getCurrentUserUuid();
 
-        OnboardingResponse onboarding = onboardingService.rechercherParUtilisateur(utilisateur.getUuid());
+        Utilisateur utilisateur = users.findByUuid(utilisateurUuid)
+                .orElseThrow(IdentifiantsInvalidesException::new);
 
-        AuthenticatedUser authenticatedUser = new AuthenticatedUser(
-                utilisateur.getUuid(),
-                utilisateur.getEntrepriseUuid(),
-                role, permissions,
-                onboarding.onboardingStatus(),
-                onboarding.currentStep()
-        );
+        if (utilisateur.getRecordStatus() != RecordStatus.ACTIVE) {
+            throw new IdentifiantsInvalidesException();
+        }
 
-        String token = jwtService.generateToken(authenticatedUser);
-
-        return new LoginResponse(
-                token, "Bearer",
-                authenticatedUser.utilisateurUuid(),
-                authenticatedUser.entrepriseUuid(),
-                authenticatedUser.role(),
-                typeRole,
-                authenticatedUser.permissions(),
-                authenticatedUser.onboardingStatus(),
-                authenticatedUser.onboardingStep()
-        );
+        return construireSession(utilisateur);
     }
 
     @Transactional
     public LoginResponse loginAvecGoogle(GoogleLoginRequest request) {
 
-        GoogleIdToken.Payload payload = googleTokenVerifierService.verifier(request.idToken());
+        GoogleIdToken.Payload payload =
+                googleTokenVerifierService.verifier(request.idToken());
 
         String googleSubject = payload.getSubject();
         String email = normaliserEmail(payload.getEmail());
 
-        Utilisateur utilisateur = users.findByGoogleSubject(googleSubject).orElse(null);
+        Utilisateur utilisateur =
+                users.findByGoogleSubject(googleSubject).orElse(null);
 
         if (utilisateur == null) {
 
@@ -140,12 +137,18 @@ public class AuthentificationService {
 
             utilisateur = new Utilisateur();
 
-            utilisateur.setNom(valeurOuInconnu((String) payload.get("family_name")));
-            utilisateur.setPrenom(valeurOuInconnu((String) payload.get("given_name")));
+            utilisateur.setNom(
+                    valeurOuInconnu((String) payload.get("family_name"))
+            );
+            utilisateur.setPrenom(
+                    valeurOuInconnu((String) payload.get("given_name"))
+            );
             utilisateur.setEmail(email);
             utilisateur.setGoogleSubject(googleSubject);
             utilisateur.setMotDePasse(null);
-            utilisateur.setProviderAuthentification(ProviderAuthentification.GOOGLE);
+            utilisateur.setProviderAuthentification(
+                    ProviderAuthentification.GOOGLE
+            );
             utilisateur.setEntrepriseUuid(null);
             utilisateur.setRole(null);
             utilisateur.setRecordStatus(RecordStatus.ACTIVE);
@@ -159,16 +162,31 @@ public class AuthentificationService {
             throw new IdentifiantsInvalidesException();
         }
 
-        String role = utilisateur.getRole() == null ? null : utilisateur.getRole().getCode();
-        TypeRole typeRole = utilisateur.getRole() == null ? null : utilisateur.getRole().getTypeRole();
+        return construireSession(utilisateur);
+    }
+
+    private LoginResponse construireSession(Utilisateur utilisateur) {
+
+        String role = utilisateur.getRole() == null
+                ? null
+                : utilisateur.getRole().getCode();
+
+        TypeRole typeRole = utilisateur.getRole() == null
+                ? null
+                : utilisateur.getRole().getTypeRole();
+
         Set<String> permissions = Set.of();
 
-        OnboardingResponse onboarding = onboardingService.rechercherParUtilisateur(utilisateur.getUuid());
+        OnboardingResponse onboarding =
+                onboardingService.rechercherParUtilisateur(
+                        utilisateur.getUuid()
+                );
 
         AuthenticatedUser authenticatedUser = new AuthenticatedUser(
                 utilisateur.getUuid(),
                 utilisateur.getEntrepriseUuid(),
-                role, permissions,
+                role,
+                permissions,
                 onboarding.onboardingStatus(),
                 onboarding.currentStep()
         );
@@ -176,7 +194,8 @@ public class AuthentificationService {
         String token = jwtService.generateToken(authenticatedUser);
 
         return new LoginResponse(
-                token, "Bearer",
+                token,
+                "Bearer",
                 authenticatedUser.utilisateurUuid(),
                 authenticatedUser.entrepriseUuid(),
                 authenticatedUser.role(),
@@ -195,6 +214,7 @@ public class AuthentificationService {
         if (valeur == null || valeur.isBlank()) {
             return "Utilisateur";
         }
+
         return valeur.trim();
     }
 
