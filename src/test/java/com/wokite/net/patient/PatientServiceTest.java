@@ -23,6 +23,7 @@ import com.wokite.net.patient.domain.repository.PatientRepository;
 import com.wokite.net.patient.domain.repository.RelationParentPatientRepository;
 import com.wokite.net.shared.persistence.RecordStatus;
 import com.wokite.net.shared.web.error.BusinessException;
+import com.wokite.net.vaccination.application.service.GenerateCalendrierVaccinationPatientService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,6 +63,9 @@ class PatientServiceTest {
 
     @Mock
     private RelationParentPatientRepository relationRepository;
+
+    @Mock
+    private GenerateCalendrierVaccinationPatientService genereVaccinationPatientService;
 
     @InjectMocks
     private PatientService patientService;
@@ -791,10 +795,10 @@ class PatientServiceTest {
         assertThat(result)
                 .hasSize(1);
 
-        assertThat(result.get(0).parent().uuid())
+        assertThat(result.getFirst().parent().uuid())
                 .isEqualTo(parentUuid);
 
-        assertThat(result.get(0).typeRelation())
+        assertThat(result.getFirst().typeRelation())
                 .isEqualTo(TypeRelation.MERE);
     }
 

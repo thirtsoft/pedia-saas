@@ -19,6 +19,7 @@ import com.wokite.net.patient.domain.repository.PatientRepository;
 import com.wokite.net.patient.domain.repository.RelationParentPatientRepository;
 import com.wokite.net.shared.web.error.BusinessException;
 import com.wokite.net.shared.web.error.ErrorCode;
+import com.wokite.net.vaccination.application.service.GenerateCalendrierVaccinationPatientService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +39,7 @@ public class PatientService {
     private final PatientRepository patientRepository;
     private final ParentRepository parentRepository;
     private final RelationParentPatientRepository relationRepository;
+    private final GenerateCalendrierVaccinationPatientService genereVaccinationPatientService;
 
     public Page<PatientListeResponse> rechercher(String recherche, Pageable pageable) {
         Page<Patient> patients;
@@ -61,21 +63,13 @@ public class PatientService {
 
     @Transactional
     public PatientResponse creer(CreerPatientRequest request) {
-        Patient patient = new Patient();
-        patient.setNom(request.nom());
-        patient.setPrenom(request.prenom());
-        patient.setDateNaissance(request.dateNaissance());
-        patient.setSexe(request.sexe());
-        patient.setPoidsNaissanceKg(request.poidsNaissanceKg());
-        patient.setGroupeSanguin(request.groupeSanguin());
-        patient.setStatutSuivi(request.statutSuivi() != null ? request.statutSuivi() : StatutPatient.ACTIF);
-        patient.setDateChangementStatut(request.dateChangementStatut());
-        patient.setMotifStatut(request.motifStatut());
-        patient.setAllergies(request.allergies() == null ? new HashSet<>() : new HashSet<>(request.allergies()));
-        patient.setAntecedentsNeonataux(request.antecedentsNeonataux() == null
-                ? new HashSet<>() : new HashSet<>(request.antecedentsNeonataux()));
+        Patient patient = getPatient(request);
 
         Patient patientSaved = patientRepository.saveAndFlush(patient);
+
+        genereVaccinationPatientService.genererCalendrier(
+                patientSaved.getUuid(), patientSaved.getDateNaissance()
+        );
 
         List<RelationParentPatientResponse> relations = new ArrayList<>();
 
@@ -93,6 +87,23 @@ public class PatientService {
         }
 
         return toPatientResponse(patientSaved, relations);
+    }
+
+    private static Patient getPatient(CreerPatientRequest request) {
+        Patient patient = new Patient();
+        patient.setNom(request.nom());
+        patient.setPrenom(request.prenom());
+        patient.setDateNaissance(request.dateNaissance());
+        patient.setSexe(request.sexe());
+        patient.setPoidsNaissanceKg(request.poidsNaissanceKg());
+        patient.setGroupeSanguin(request.groupeSanguin());
+        patient.setStatutSuivi(request.statutSuivi() != null ? request.statutSuivi() : StatutPatient.ACTIF);
+        patient.setDateChangementStatut(request.dateChangementStatut());
+        patient.setMotifStatut(request.motifStatut());
+        patient.setAllergies(request.allergies() == null ? new HashSet<>() : new HashSet<>(request.allergies()));
+        patient.setAntecedentsNeonataux(request.antecedentsNeonataux() == null
+                ? new HashSet<>() : new HashSet<>(request.antecedentsNeonataux()));
+        return patient;
     }
 
     @Transactional

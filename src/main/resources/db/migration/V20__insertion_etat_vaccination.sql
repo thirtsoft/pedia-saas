@@ -1,0 +1,64 @@
+INSERT INTO pediasaas.etat (
+    uuid,
+    code,
+    libelle,
+    record_status,
+    created_at,
+    updated_at,
+    version
+)
+VALUES
+    (
+        'c1111111-1111-4111-8111-111111111111',
+        'A_FAIRE',
+        'À faire',
+        'ACTIVE',
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
+        0
+    ),
+    (
+        'c2222222-2222-4222-8222-222222222222',
+        'EN_RETARD',
+        'En retard',
+        'ACTIVE',
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
+        0
+    ),
+    (
+        'c3333333-3333-4333-8333-333333333333',
+        'ADMINISTREE',
+        'Administrée',
+        'ACTIVE',
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
+        0
+    ),
+    (
+        'c4444444-4444-4444-8444-444444444444',
+        'REPORTEE',
+        'Reportée',
+        'ACTIVE',
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
+        0
+    ),
+    (
+        'c5555555-5555-5555-8555-555555555555',
+        'NON_FAITE',
+        'Non faite',
+        'ACTIVE',
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
+        0
+    ),
+    (
+        'c6666666-6666-4666-8666-666666666666',
+        'REFUSEE',
+        'Refusée',
+        'ACTIVE',
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
+        0
+    );

@@ -1,6 +1,5 @@
 package com.wokite.net.prescription.application.dto;
 
-import com.wokite.net.prescription.domain.model.Prescription;
 import com.wokite.net.shared.persistence.RecordStatus;
 
 import java.time.LocalDateTime;
@@ -20,19 +19,4 @@ public record PrescriptionResponse(
         lignes = List.copyOf(lignes);
     }
 
-    public static PrescriptionResponse from(Prescription prescription) {
-        List<LignePrescriptionResponse> lignes = prescription.getLignes()
-                .stream()
-                .map(LignePrescriptionResponse::from)
-                .toList();
-
-        return new PrescriptionResponse(
-                prescription.getUuid(),
-                prescription.getPatientUuid(),
-                prescription.getConsultationUuid(),
-                prescription.getDatePrescription(),
-                lignes,
-                prescription.getRecordStatus()
-        );
-    }
 }

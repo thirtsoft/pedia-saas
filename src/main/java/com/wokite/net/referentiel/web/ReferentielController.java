@@ -2,10 +2,12 @@ package com.wokite.net.referentiel.web;
 
 import com.wokite.net.referentiel.application.dto.CreerMedicamentRequest;
 import com.wokite.net.referentiel.application.dto.CreerVaccinReferentielRequest;
+import com.wokite.net.referentiel.application.dto.EtatResponse;
 import com.wokite.net.referentiel.application.dto.MedicamentResponse;
 import com.wokite.net.referentiel.application.dto.ModifierMedicamentRequest;
 import com.wokite.net.referentiel.application.dto.ModifierVaccinReferentielRequest;
 import com.wokite.net.referentiel.application.dto.VaccinReferentielResponse;
+import com.wokite.net.referentiel.application.service.EtatService;
 import com.wokite.net.referentiel.application.service.MedicamentService;
 import com.wokite.net.referentiel.application.service.VaccinReferentielService;
 import jakarta.validation.Valid;
@@ -34,6 +36,7 @@ public class ReferentielController {
 
     private final MedicamentService service;
     private final VaccinReferentielService vaccinReferentielService;
+    private final EtatService etatService;
 
     @PostMapping("/medicaments")
     @ResponseStatus(HttpStatus.CREATED)
@@ -85,5 +88,10 @@ public class ReferentielController {
     @GetMapping("/vaccins/{uuid}")
     public VaccinReferentielResponse rechercherVaccinReferentielParUuid(@PathVariable UUID uuid) {
         return vaccinReferentielService.rechercherParUuid(uuid);
+    }
+
+    @GetMapping("/etats-vaccinations")
+    public List<EtatResponse> rechercherEtatsVaccination() {
+        return etatService.rechercherEtatsVaccination();
     }
 }

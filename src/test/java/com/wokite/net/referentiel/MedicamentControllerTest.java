@@ -3,6 +3,7 @@ package com.wokite.net.referentiel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wokite.net.referentiel.application.dto.CreerMedicamentRequest;
 import com.wokite.net.referentiel.application.dto.MedicamentResponse;
+import com.wokite.net.referentiel.application.service.EtatService;
 import com.wokite.net.referentiel.application.service.MedicamentService;
 import com.wokite.net.referentiel.application.service.VaccinReferentielService;
 import com.wokite.net.referentiel.web.ReferentielController;
@@ -39,6 +40,9 @@ class MedicamentControllerTest {
 
     @MockitoBean
     private VaccinReferentielService vaccinReferentielService;
+
+    @MockitoBean
+    private EtatService etatService;
 
     @MockitoBean
     private JwtService jwtService;
